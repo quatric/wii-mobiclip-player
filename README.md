@@ -117,3 +117,10 @@ See [CREDITS_MOBICLIP.md](CREDITS_MOBICLIP.md) for the projects and authors that
 Wii Mobiclip Player uses the MIT license. See [LICENSE](LICENSE).
 
 Copyright (c) 2026 quatric
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
