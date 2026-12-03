@@ -999,7 +999,9 @@ static int alloc_plane(MoFrame *f, void **owner, int p, int w, int h)
 
 MobiDecoder *mobi_open(int width, int height)
 {
-    if (width & 15 || height & 15) return NULL;
+    /* sizes come from the file; the plane size math below is int */
+    if (width & 15 || height & 15 || width <= 0 || height <= 0 || width > 4096 || height > 4096)
+        return NULL;
     MobiDecoder *s = calloc(1, sizeof(*s));
     if (!s) return NULL;
     s->width = width;

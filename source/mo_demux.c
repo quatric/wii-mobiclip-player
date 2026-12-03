@@ -56,6 +56,7 @@ int mo_demux_open(MoDemux *m, const char *path)
 
         uint16_t marker = rl16(m->f);
         uint16_t flen   = rl16(m->f) * 4;
+        if (feof(m->f)) break;   /* header_length past the end of the file: don't spin on zeros */
         if (ftell(m->f) + flen > header_length) break;
 
         switch (marker) {
@@ -126,7 +127,8 @@ int mo_demux_open(MoDemux *m, const char *path)
     }
 
     if (!done) { mo_demux_close(m); return -3; }
-    if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0) {
+    if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0 ||
+        m->width > 4096 || m->height > 4096) {
         mo_demux_close(m); return -4;
     }
 
