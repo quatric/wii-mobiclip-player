@@ -890,6 +890,7 @@ static int predict_motion(MobiDecoder *s, int width, int height, int index,
         int tidx;
         int adjx = index == 8 ? 0 : width / 2;
         int adjy = index == 8 ? height / 2 : 0;
+        if (width < 2 || height < 2) return -1;
         width  -= adjx;
         height -= adjy;
         tidx = get_index(height) * 4 + get_index(width);
@@ -909,6 +910,7 @@ static int predict_motion(MobiDecoder *s, int width, int height, int index,
 
 int mobi_decode(MobiDecoder *s, const uint8_t *data, int size, MoFrame **out)
 {
+    if (!s || !data || size < 0 || size > INT_MAX - 9) return -1;
     BitReader *gb = &s->gb;
     MoFrame *frame = &s->pic[s->current_pic];
     int padded = ((size + 1) & ~1) + 8;
@@ -960,17 +962,23 @@ int mobi_decode(MobiDecoder *s, const uint8_t *data, int size, MoFrame **out)
                     int flags, idx2;
                     if (predict_motion(s, 16, 16, idx, x / 16 + 2, x, y) < 0) return -1;
                     idx2 = br_get_ue(gb);
-                    if (idx2 >= (int)FF_ARRAY_ELEMS(pframe_block8x8_coefficients_tab)) return -1;
+                    if ((unsigned)idx2 >= FF_ARRAY_ELEMS(pframe_block8x8_coefficients_tab)) return -1;
                     flags = pframe_block8x8_coefficients_tab[idx2];
 
                     for (int sy = y; sy < y + 16; sy += 8)
                         for (int sx = x; sx < x + 16; sx += 8) {
-                            if (flags & 1) add_pframe_coefficients(s, frame, sx, sy, 8, 0);
+                            if (flags & 1) {
+                                if (add_pframe_coefficients(s, frame, sx, sy, 8, 0) < 0) return -1;
+                            }
                             flags >>= 1;
                         }
-                    if (flags & 1) add_pframe_coefficients(s, frame, x >> 1, y >> 1, 8, 1 + !s->moflex);
+                    if (flags & 1) {
+                        if (add_pframe_coefficients(s, frame, x >> 1, y >> 1, 8, 1 + !s->moflex) < 0) return -1;
+                    }
                     flags >>= 1;
-                    if (flags & 1) add_pframe_coefficients(s, frame, x >> 1, y >> 1, 8, 2 - !s->moflex);
+                    if (flags & 1) {
+                        if (add_pframe_coefficients(s, frame, x >> 1, y >> 1, 8, 2 - !s->moflex) < 0) return -1;
+                    }
                 }
             }
         }

@@ -111,7 +111,7 @@ static unsigned rl32(const uint8_t *p) { return p[0] | (p[1]<<8) | (p[2]<<16) | 
 int mo_vorbis_decode(MoVorbis *v, const uint8_t *data, int size,
                      int16_t *out, int out_cap_per_ch)
 {
-    if (!v->ready || size <= 7) return 0;   /* spurious empty marker */
+    if (!v || !v->ready || size <= 7) return 0;   /* spurious empty marker */
 
     unsigned seq = rl16(data);
     int produced = 0;
@@ -123,7 +123,7 @@ int mo_vorbis_decode(MoVorbis *v, const uint8_t *data, int size,
         for (unsigned i = 0; i < num && off + 4 <= size; i++) {
             unsigned psz = rl32(data + off);
             off += 4;
-            if (psz == 0 || off + (int)psz > size) break;
+            if (psz == 0 || psz > (unsigned)(size - off)) break;
             produced = decode_one(v, data + off, psz, out, produced, out_cap_per_ch, NULL);
             off += psz;
             if (produced >= out_cap_per_ch) break;

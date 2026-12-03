@@ -66,7 +66,10 @@ static void scan_dir(const char *path)
     while ((e = readdir(d)) && n_entries < MAX_ENTRIES) {
         if (e->d_name[0] == '.' && strcmp(e->d_name, "..")) continue;  /* hide dotfiles */
         char full[1024];
-        snprintf(full, sizeof(full), "%s/%s", path, e->d_name);
+        size_t plen = strlen(path);
+        snprintf(full, sizeof(full),
+                 (plen > 0 && path[plen - 1] == '/') ? "%s%s" : "%s/%s",
+                 path, e->d_name);
         struct stat st;
         int isdir = 0;
         if (stat(full, &st) == 0) isdir = S_ISDIR(st.st_mode);
@@ -92,7 +95,7 @@ static void draw_browser(const char *path, int sel, int top)
         if (idx >= n_entries) break;
         con_printf(" %c %s%s\n",
                    idx == sel ? '>' : ' ',
-                   entries[idx].is_dir ? "  " : "  ",
+                   entries[idx].is_dir ? "[D] " : "    ",
                    entries[idx].name);
     }
     con_goto(24, 0);
@@ -382,9 +385,16 @@ static void play_rgb(RgbSource *src)
     int has_audio = src->audio && src->audio_samples > 0;
     int ach = src->channels > 0 ? src->channels : 1;
     long vtotal = has_audio ? src->audio_samples : 0, vpos = 0;
+    if (src->w <= 0 || src->h <= 0) {
+        src->close(src);
+        return;
+    }
     int frame_size = src->w * src->h * 3;
     uint8_t *rgb = malloc(frame_size);
-    if (!rgb) return;
+    if (!rgb) {
+        src->close(src);
+        return;
+    }
 
     if (has_audio) audio_out_start(src->sample_rate);
 
@@ -488,6 +498,17 @@ static void play_any(const char *path)
 
 /* ------------------------------------------------------------------ */
 
+static void go_parent_dir(char *path)
+{
+    char *slash = strrchr(path, '/');
+    if (slash && slash != path && strcmp(path, "sd:/") != 0) {
+        if (slash == path + strlen(path) - 1) { /* trailing slash */
+            *slash = 0; slash = strrchr(path, '/');
+        }
+        if (slash) slash[1] = 0;
+    }
+}
+
 int main(int argc, char **argv)
 {
     vid_init();
@@ -575,13 +596,24 @@ int main(int argc, char **argv)
             if (n_entries > 0) {
                 Entry *e = &entries[sel];
                 if (e->is_dir) {
-                    if (path[strlen(path)-1] != '/') strcat(path, "/");
-                    strcat(path, e->name);
+                    if (strcmp(e->name, "..") == 0) {
+                        go_parent_dir(path);
+                    } else {
+                        size_t plen = strlen(path);
+                        size_t nlen = strlen(e->name);
+                        int need_slash = (plen > 0 && path[plen - 1] != '/');
+                        if (plen + need_slash + nlen < sizeof(path)) {
+                            if (need_slash) strcat(path, "/");
+                            strcat(path, e->name);
+                        }
+                    }
                     scan_dir(path);
                     sel = top = 0;
                 } else {
                     char full[1280];
-                    snprintf(full, sizeof(full), "%s/%s", path, e->name);
+                    snprintf(full, sizeof(full),
+                             path[strlen(path) - 1] == '/' ? "%s%s" : "%s/%s",
+                             path, e->name);
                     
                     con_clear();
                     con_goto(12, 35);
@@ -594,12 +626,8 @@ int main(int argc, char **argv)
                 draw_browser(path, sel, top);
             }
         } else if (b & WPAD_BUTTON_B) {
-            char *slash = strrchr(path, '/');
-            if (slash && slash != path && strcmp(path, "sd:/") != 0) {
-                if (slash == path + strlen(path) - 1) { /* trailing slash */
-                    *slash = 0; slash = strrchr(path, '/');
-                }
-                if (slash) slash[1] = 0;
+            if (strcmp(path, "sd:/") != 0) {
+                go_parent_dir(path);
                 scan_dir(path);
                 sel = top = 0;
                 draw_browser(path, sel, top);

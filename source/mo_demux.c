@@ -43,8 +43,7 @@ int mo_demux_open(MoDemux *m, const char *path)
     uint8_t magic[4];
     if (fread(magic, 1, 4, m->f) != 4 ||
         magic[0] != 'M' || magic[1] != 'O' || magic[2] != 'C' || magic[3] != '5') {
-        fclose(m->f); m->f = NULL; 
-        if (m->file_buf) { free(m->file_buf); m->file_buf = NULL; }
+        mo_demux_close(m);
         return -2;
     }
 

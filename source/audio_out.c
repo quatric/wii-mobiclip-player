@@ -34,6 +34,7 @@ static void fill_block(int16_t *b)
         if (rd != wr) {
             b[i * 2]     = ring[rd * 2];
             b[i * 2 + 1] = ring[rd * 2 + 1];
+            __asm__ volatile("" ::: "memory");
             rd = (rd + 1) % RING_FRAMES;
         } else {
             b[i * 2] = b[i * 2 + 1] = 0;   /* underrun -> silence */
@@ -47,7 +48,6 @@ static void voice_cb(s32 voice)
     if (ASND_StatusVoice(voice) != SND_WORKING) return;
     int16_t *b = blk[blk_cur];
     fill_block(b);
-    DCFlushRange(b, BLK * 2 * sizeof(int16_t));
     ASND_AddVoice(voice, b, BLK * 2 * sizeof(int16_t));
     blk_cur ^= 1;
 }
@@ -108,6 +108,7 @@ int audio_out_push(const int16_t *stereo, int nsamples)
         }
         ring[wr * 2]     = l;
         ring[wr * 2 + 1] = r;
+        __asm__ volatile("" ::: "memory");
         wr = nx;
         pushed++;
     }

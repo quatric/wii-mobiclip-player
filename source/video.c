@@ -128,6 +128,7 @@ static inline uint32_t pair_to_yuy2(int moflex, int y0, int y1, int u, int v)
 
 void vid_draw_frame(MoFrame *f)
 {
+    if (!f || f->width <= 0 || f->height <= 0) return;
     uint32_t *dst = (uint32_t *)xfb[cur];
     int SW = rmode->fbWidth;
     int SH = rmode->xfbHeight;
@@ -137,7 +138,7 @@ void vid_draw_frame(MoFrame *f)
     /* Fast path: frame fits the screen -> 1:1 centered, no scaling/divides. */
     if (f->width <= SW && f->height <= SH) {
         int w = f->width & ~1;
-        int ox = (SW - w) / 2, oy = (SH - f->height) / 2;
+        int ox = ((SW - w) / 2) & ~1, oy = (SH - f->height) / 2;
         for (int y = 0; y < f->height; y++) {
             uint8_t *yr = Y + y * ly;
             uint8_t *ur = U + (y >> 1) * lc;
@@ -156,7 +157,8 @@ void vid_draw_frame(MoFrame *f)
     int dw = SW, dh = (int)((long)SW * f->height / f->width);
     if (dh > SH) { dh = SH; dw = (int)((long)SH * f->width / f->height); }
     dw &= ~1;
-    int ox = (SW - dw) / 2, oy = (SH - dh) / 2;
+    if (dw <= 0 || dh <= 0) return;
+    int ox = ((SW - dw) / 2) & ~1, oy = (SH - dh) / 2;
     for (int y = 0; y < dh; y++) {
         int sy = (int)((long)y * f->height / dh);
         uint8_t *yr = Y + sy * ly;
@@ -175,6 +177,7 @@ void vid_draw_frame(MoFrame *f)
 
 void vid_draw_rgb24(const uint8_t *rgb, int w, int h)
 {
+    if (!rgb || w <= 0 || h <= 0) return;
     uint32_t *dst = (uint32_t *)xfb[cur];
     int SW = rmode->fbWidth;
     int SH = rmode->xfbHeight;
@@ -182,7 +185,8 @@ void vid_draw_rgb24(const uint8_t *rgb, int w, int h)
     int dw = SW, dh = (int)((long)SW * h / w);
     if (dh > SH) { dh = SH; dw = (int)((long)SH * w / h); }
     dw &= ~1;
-    int ox = (SW - dw) / 2;
+    if (dw <= 0 || dh <= 0) return;
+    int ox = ((SW - dw) / 2) & ~1;
     int oy = (SH - dh) / 2;
 
     for (int y = 0; y < dh; y++) {

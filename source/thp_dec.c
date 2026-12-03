@@ -264,7 +264,7 @@ int thp_open(RgbSource *out, const char *path)
         }
     }
     if (c->width <= 0 || c->height <= 0 || c->width > 2048 || c->height > 2048) goto fail;
-    if (ach < 0 || ach > 14) goto fail;
+    if (has_audio && (ach <= 0 || ach > 14)) goto fail;
 
     c->framecnt = (int)framecnt;
     c->vid_off = malloc((size_t)framecnt * sizeof(long));
@@ -295,7 +295,9 @@ int thp_open(RgbSource *out, const char *path)
             audio_sz[i]  = asize;
             if (asize > (uint32_t)(sz - audio_off[i])) goto fail;
         }
-        off += (framesz ? framesz : 1);
+        uint32_t step = framesz ? framesz : 1;
+        if (i + 1 < (int)framecnt && step > (uint32_t)(sz - off)) goto fail;
+        off += (long)step;
         framesz = rb32(c->buf + h);   /* size of the next frame */
     }
 

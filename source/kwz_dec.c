@@ -145,6 +145,12 @@ static inline unsigned read_bits(KwzCtx *c, int num)
     return res;
 }
 
+static inline int read_line_off(KwzCtx *c)
+{
+    unsigned idx = read_bits(c, 13);
+    return (idx < 6561) ? (int)(idx * 8) : 0;
+}
+
 static void put_line(uint8_t *dst, const uint8_t *pix){ memcpy(dst, pix, 8); }
 
 static void decode_layer(KwzCtx *c, int layer_index, int frame_index)
@@ -182,7 +188,7 @@ static void decode_layer(KwzCtx *c, int layer_index, int frame_index)
                         for (int k = 0; k < 8; k++, ptr += KWZ_W)
                             put_line(pixel_buffer + ptr, px);
                     } else if (tile_type == 1) {
-                        const uint8_t *px = c->line + read_bits(c, 13) * 8;
+                        const uint8_t *px = c->line + read_line_off(c);
                         for (int k = 0; k < 8; k++, ptr += KWZ_W)
                             put_line(pixel_buffer + ptr, px);
                     } else if (tile_type == 2) {
@@ -191,7 +197,7 @@ static void decode_layer(KwzCtx *c, int layer_index, int frame_index)
                         for (int k = 0; k < 8; k++, ptr += KWZ_W)
                             put_line(pixel_buffer + ptr, (k & 1) ? pb : pa);
                     } else if (tile_type == 3) {
-                        int lp = read_bits(c, 13) * 8;
+                        int lp = read_line_off(c);
                         const uint8_t *pa = c->line + lp, *pb = c->line_shift + lp;
                         for (int k = 0; k < 8; k++, ptr += KWZ_W)
                             put_line(pixel_buffer + ptr, (k & 1) ? pb : pa);
@@ -200,7 +206,7 @@ static void decode_layer(KwzCtx *c, int layer_index, int frame_index)
                         for (mask = 1; mask < 0xFF; mask <<= 1) {
                             const uint8_t *px = (flags & mask)
                                 ? c->common + read_bits(c, 5) * 8
-                                : c->line   + read_bits(c, 13) * 8;
+                                : c->line   + read_line_off(c);
                             put_line(pixel_buffer + ptr, px);
                             ptr += KWZ_W;
                         }
@@ -219,7 +225,7 @@ static void decode_layer(KwzCtx *c, int layer_index, int frame_index)
                             int la = read_bits(c, 5)*8, lb = read_bits(c, 5)*8;
                             pa = c->common + la; pb = c->common + lb; pattern += 1;
                         } else {
-                            int la = read_bits(c, 13)*8, lb = read_bits(c, 13)*8;
+                            int la = read_line_off(c), lb = read_line_off(c);
                             pa = c->line + la; pb = c->line + lb;
                         }
                         row = seq[pattern & 3];
@@ -493,7 +499,7 @@ int kwz_open(RgbSource *out, const char *path)
     data_ptr = kmc + 4;
     for (i = 0; i < c->frame_count; i++) {
         long a;
-        if (meta_ptr + 10 > c->size) goto fail;
+        if (meta_ptr + 28 > c->size) goto fail;
         c->layer_sz[i][0] = rl16(c->buf + meta_ptr + 4);
         c->layer_sz[i][1] = rl16(c->buf + meta_ptr + 6);
         c->layer_sz[i][2] = rl16(c->buf + meta_ptr + 8);
