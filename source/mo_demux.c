@@ -125,9 +125,9 @@ int mo_demux_open(MoDemux *m, const char *path)
         }
     }
 
-    if (!done) { fclose(m->f); m->f = NULL; return -3; }
+    if (!done) { mo_demux_close(m); return -3; }
     if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0) {
-        fclose(m->f); m->f = NULL; return -4;
+        mo_demux_close(m); return -4;
     }
 
     m->data_start = ftell(m->f);
@@ -139,6 +139,8 @@ int mo_demux_open(MoDemux *m, const char *path)
 /* growable read buffers, one for video one for audio */
 static uint8_t *g_vbuf; static int g_vcap;
 static uint8_t *g_abuf; static int g_acap;
+
+#define MAX_CHUNK (64u * 1024 * 1024)  /* far above any real Wii-sized frame */
 
 static uint8_t *ensure(uint8_t **buf, int *cap, int need)
 {
@@ -187,7 +189,10 @@ int mo_demux_read(MoDemux *m, MoPacket *pkt)
 
     uint32_t chunk_size = rl32(m->f);
     uint32_t video_size = rl32(m->f);
-    if (feof(m->f) || chunk_size < video_size + 8) { m->eof = 1; return 0; }
+    /* video_size + 8 could wrap, and ensure() takes an int: bound both first. */
+    if (feof(m->f) || chunk_size < 8 || video_size > chunk_size - 8 || chunk_size > MAX_CHUNK) {
+        m->eof = 1; return 0;
+    }
     uint32_t audio_size = chunk_size - video_size - 8;
 
     if (!ensure(&g_vbuf, &g_vcap, video_size ? video_size : 1)) return -1;
