@@ -123,6 +123,7 @@ static int find_section(KwzCtx *c, const char *magic, long *data_ptr, uint32_t *
             if (length)   *length   = len;
             return 0;
         }
+        if (len > (uint32_t)(c->size - ptr - 8)) break;  /* would run past the file (or wrap a 32-bit long) */
         ptr += (long)len + 8;
         count++;
     }

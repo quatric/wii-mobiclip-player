@@ -241,7 +241,7 @@ int thp_open(RgbSource *out, const char *path)
     first_frame   = rb32(c->buf + 40);
 
     if (fps < 0.1f || fps > 1000.f || framecnt == 0 || framecnt > 1000000) goto fail;
-    if (compoff + 4 + 16 > (uint32_t)sz) goto fail;
+    if (compoff > (uint32_t)sz - 20) goto fail;   /* no wrap: 32-bit adds overflow */
 
     /* component structure */
     compcount = (int)rb32(c->buf + compoff);
@@ -283,17 +283,17 @@ int thp_open(RgbSource *out, const char *path)
         long h = off;
         uint32_t vsize, asize = 0;
         int nfields = has_audio ? 4 : 3;
-        if (h + nfields * 4 > sz) goto fail;
+        if (h < 0 || h > sz - nfields * 4) goto fail;   /* long is 32-bit on the Wii */
         /* header: [0]=next framesz, [1]=prev size, [2]=video size, [3]=audio size */
         vsize = rb32(c->buf + h + 8);
         if (has_audio) asize = rb32(c->buf + h + 12);
         c->vid_off[i] = h + nfields * 4;
         c->vid_sz[i]  = vsize;
-        if (c->vid_off[i] + vsize > sz) goto fail;
+        if (vsize > (uint32_t)(sz - c->vid_off[i])) goto fail;
         if (has_audio) {
             audio_off[i] = c->vid_off[i] + vsize;
             audio_sz[i]  = asize;
-            if (audio_off[i] + asize > sz) goto fail;
+            if (asize > (uint32_t)(sz - audio_off[i])) goto fail;
         }
         off += (framesz ? framesz : 1);
         framesz = rb32(c->buf + h);   /* size of the next frame */

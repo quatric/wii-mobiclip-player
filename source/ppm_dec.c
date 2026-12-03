@@ -143,11 +143,14 @@ static void ppm_build_audio(PpmCtx *c, int frame_speed, int bgm_speed)
     int t, i;
 
     if (master_len <= 0) return;
+    if (c->frame_data_length > (uint32_t)c->size) return;  /* also keeps the offsets below from wrapping */
     sound_off = 0x6A0 + (long)c->frame_data_length + c->frame_count;
     if (sound_off % 4) sound_off += 4 - (sound_off % 4);
     if (sound_off + 32 > c->size) return;
     for (t = 0; t < 4; t++)
         track_len[t] = rl32(c->buf + sound_off + t * 4);
+    for (t = 0; t < 4; t++)
+        if (track_len[t] > (uint32_t)c->size) return;
     track_ptr[0] = sound_off + 32;
     for (t = 1; t < 4; t++)
         track_ptr[t] = track_ptr[t-1] + track_len[t-1];
@@ -394,9 +397,10 @@ int ppm_open(RgbSource *out, const char *path)
     c->frame_data_length = rl32(c->buf + 4);
     c->frame_count = rl16(c->buf + 0xC) + 1;
 
+    if (c->frame_data_length > (uint32_t)sz) goto fail;
     sound_off = 0x6A0 + (long)c->frame_data_length + c->frame_count;
     if (sound_off % 4) sound_off += 4 - (sound_off % 4);
-    if (sound_off + 17 > c->size) goto fail;
+    if (sound_off + 18 > c->size) goto fail;  /* byte 17 is read below */
     frame_speed = 8 - c->buf[sound_off + 16];
     bgm_speed   = 8 - c->buf[sound_off + 17];
     if (frame_speed < 0 || frame_speed > 8) goto fail;
@@ -411,7 +415,9 @@ int ppm_open(RgbSource *out, const char *path)
     for (n = 0; n < c->num_offsets; n++) {
         long entry = 0x6A8 + (long)n * 4, ptr;
         if (entry + 4 > c->size) goto fail;
-        ptr = 0x6A8 + (long)offset_table_length + rl32(c->buf + entry);
+        uint32_t rel = rl32(c->buf + entry);
+        if (rel >= (uint32_t)c->size) goto fail;
+        ptr = 0x6A8 + (long)offset_table_length + (long)rel;
         if (ptr >= c->size) goto fail;
         c->frame_offsets[n] = ptr;
     }
