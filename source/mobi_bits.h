@@ -86,7 +86,7 @@ static inline int br_get_ue(BitReader *b)
     int lz = 0;
     while (br_get1(b) == 0) {
         lz++;
-        if (lz > 31) return 0;
+        if (lz > 30) return 0;   /* 1 << 31 overflows int; no real code is this long */
     }
     if (lz == 0) return 0;
     return ((1 << lz) - 1) + (int)br_get(b, lz);
