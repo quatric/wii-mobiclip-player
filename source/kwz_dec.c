@@ -319,7 +319,8 @@ static void kwz_build_audio(KwzCtx *c, int frame_speed)
     double framerate = KWZ_FRAMERATES[frame_speed];
     double duration = c->frame_count / framerate;
     int master_len = (int)ceil(duration * dst_freq);
-    long ksn, base, track_ptr[5];
+    long ksn, base;
+    int64_t track_ptr[5];
     uint32_t bgm_speed, track_len[5];
     int16_t *master;
     double bgmrate;
@@ -341,13 +342,13 @@ static void kwz_build_audio(KwzCtx *c, int frame_speed)
     for (t = 1; t < 5; t++)
         track_ptr[t] = track_ptr[t-1] + track_len[t-1];
 
-    for (i = 0, t = 0; t < 5; t++) i += track_len[t];
+    for (i = 0, t = 0; t < 5; t++) i |= track_len[t] != 0;
     if (i == 0) return;
 
     master = calloc(master_len, sizeof(*master));
     if (!master) return;
 
-    if (track_len[0] > 0 && track_ptr[0] + track_len[0] <= c->size) {
+    if (track_len[0] > 0 && track_ptr[0] + (int64_t)track_len[0] <= (int64_t)c->size) {
         int raw_len, res_len;
         int16_t *raw = kwz_decode_track(c->buf + track_ptr[0], track_len[0], &raw_len);
         if (raw) {
@@ -363,7 +364,7 @@ static void kwz_build_audio(KwzCtx *c, int frame_speed)
         int se_len[4] = { 0, 0, 0, 0 };
         double spf = (double)dst_freq / framerate;
         for (t = 1; t < 5; t++) {
-            if (track_len[t] > 0 && track_ptr[t] + track_len[t] <= c->size) {
+            if (track_len[t] > 0 && track_ptr[t] + (int64_t)track_len[t] <= (int64_t)c->size) {
                 int raw_len, res_len;
                 int16_t *raw = kwz_decode_track(c->buf + track_ptr[t], track_len[t], &raw_len);
                 if (raw) {
