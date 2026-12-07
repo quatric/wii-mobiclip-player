@@ -38,6 +38,11 @@ typedef struct MoDemux {
     int    cur_frame;
     int    eof;
     void  *file_buf;
+
+    /* seek index, built on the first seek: file offset per chunk, bit 31 = key frame */
+    char     *path;
+    uint32_t *index;
+    int       index_n;
 } MoDemux;
 
 /* A demuxed packet (points into a reusable internal buffer). */
@@ -58,5 +63,12 @@ void mo_demux_close(MoDemux *m);
  * pkt->data is valid until the next call.
  */
 int  mo_demux_read(MoDemux *m, MoPacket *pkt);
+
+/*
+ * Jump to the key frame nearest `target` (the first one at or after it when
+ * `forward`, else the last one at or before it). Returns the frame the next
+ * read starts at, or <0 if the file can't be indexed.
+ */
+int  mo_demux_seek(MoDemux *m, int target, int forward);
 
 #endif

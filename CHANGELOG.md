@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Control Pad Left/Right jump back/forward 10 seconds during playback (also while paused), with a position bar. Mobiclip files land on the nearest key frame. Not available for files with PCM audio.
+
 ## v1.3 — 2026-11-19
 
 - Input now uses libwiiinput (renamed from libinput-wii).

@@ -298,7 +298,38 @@ static void play_file(const char *path)
     vid_clear_both();                 /* letterbox bars are static; clear once */
     long long start_retrace = vid_retraces();
     MoPacket pkt;
-    int stop = 0, paused = 0;
+    int stop = 0, paused = 0, jumped = 0;
+    long long bar_until = 0;
+
+    /* LEFT/RIGHT: jump 10 s to a key frame, show it with a position bar, resync audio. */
+    void jump(int dir)
+    {
+        int k = mo_demux_seek(&mux, mux.cur_frame + dir * (int)(10000000LL / period_us), dir > 0);
+        if (k < 0) return;
+        audio_pending = audio_pos = 0;
+        if (has_audio) {
+            audio_out_stop();
+            if (is_vorbis) {
+                mo_vorbis_close(vorbis_dec);
+                vorbis_dec = mo_vorbis_open(&mux);
+                if (!vorbis_dec) has_audio = 0;
+            } else {
+                mo_audio_init(&audio_dec, mux.audio_type, ach);
+            }
+            if (has_audio) audio_out_start(mux.sample_rate);
+        }
+        MoPacket p;
+        MoFrame *fr = NULL;
+        if (mo_demux_read(&mux, &p) == 1 && !p.is_audio &&
+            mobi_decode(dec, p.data, p.size, &fr) == 0 && fr) {
+            vid_draw_frame(fr);
+            vid_draw_bar((double)mux.cur_frame / mux.frame_count);
+            vid_flip();
+        }
+        start_retrace = vid_retraces() - (long long)mux.cur_frame * period_us * hz / 1000000;
+        bar_until = vid_retraces() + 3 * hz;
+        jumped = 1;
+    }
 
     while (!stop && mo_demux_read(&mux, &pkt) == 1) {
         if (audio_pending > 0) {
@@ -315,9 +346,12 @@ static void play_file(const char *path)
             long long ideal_retrace = (long long)mux.cur_frame * period_us * hz / 1000000;
             if (pb & (WPAD_BUTTON_A | WPAD_BUTTON_PLUS)) { paused = 0; start_retrace = vid_retraces() - ideal_retrace; }
             if (pb & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) stop = 1;
+            if (pb & WPAD_BUTTON_LEFT)  jump(-1);
+            if (pb & WPAD_BUTTON_RIGHT) jump(1);
             VIDEO_WaitVSync();
         }
         if (stop) break;
+        if (jumped) { jumped = 0; continue; }  /* pkt was overwritten by the jump */
 
         if (!pkt.is_audio) {
             long long ideal_retrace = (long long)mux.cur_frame * period_us * hz / 1000000;
@@ -327,6 +361,9 @@ static void play_file(const char *path)
                 int drop = (int)(vid_retraces() - target) > vspf;
                 if (!drop) {
                     vid_draw_frame(fr);
+                    if (vid_retraces() < bar_until)
+                        vid_draw_bar((double)mux.cur_frame / mux.frame_count);
+                    else if (bar_until) { vid_erase_bar(); bar_until = 0; }
                     vid_flip();
                 }
             }
@@ -368,6 +405,8 @@ static void play_file(const char *path)
         u32 b = input_down();
         if (b & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) stop = 1;
         if (b & (WPAD_BUTTON_A | WPAD_BUTTON_PLUS)) paused = 1;
+        if (b & WPAD_BUTTON_LEFT)  { jump(-1); jumped = 0; }
+        if (b & WPAD_BUTTON_RIGHT) { jump(1);  jumped = 0; }
     }
 
     if (has_audio) audio_out_stop();
@@ -407,6 +446,25 @@ static void play_rgb(RgbSource *src)
     vid_clear_both();
     long long start_retrace = vid_retraces();
     int stop = 0, paused = 0, frame = 0;
+    long long bar_until = 0;
+
+    /* LEFT/RIGHT: move `frame` 10 s, resync audio and the clock. */
+    void rjump(int dir)
+    {
+        int t = frame + dir * (int)(fps * 10);
+        t = t < 0 ? 0 : t >= src->frame_count ? src->frame_count - 1 : t;
+        /* frame-diff formats can only go forward: restart from frame 0, then catch up */
+        if (!src->independent_frames && t < frame) src->get_frame(src, 0, rgb);
+        frame = t;
+        if (has_audio) {
+            vpos = (long)((double)t / fps * src->sample_rate);
+            if (vpos > vtotal) vpos = vtotal;
+            audio_out_stop();
+            audio_out_start(src->sample_rate);
+        }
+        start_retrace = vid_retraces() - (long long)frame * period_us * hz / 1000000;
+        bar_until = vid_retraces() + 3 * hz;
+    }
 
     while (!stop) {
         while (paused && !stop) {
@@ -414,6 +472,16 @@ static void play_rgb(RgbSource *src)
             long long ideal = (long long)frame * period_us * hz / 1000000;
             if (pb & (WPAD_BUTTON_A | WPAD_BUTTON_PLUS)) { paused = 0; start_retrace = vid_retraces() - ideal; }
             if (pb & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) stop = 1;
+            int dir = !!(pb & WPAD_BUTTON_RIGHT) - !!(pb & WPAD_BUTTON_LEFT);
+            if (dir) {
+                rjump(dir);
+                if (src->get_frame(src, frame, rgb) == 0) {
+                    vid_draw_rgb24(rgb, src->w, src->h);
+                    vid_draw_bar((double)frame / src->frame_count);
+                    vid_flip();
+                }
+                frame++;  /* shown; decoding it again would double-apply the frame diffs */
+            }
             VIDEO_WaitVSync();
         }
         if (stop) break;
@@ -438,6 +506,9 @@ static void play_rgb(RgbSource *src)
             int drop = (int)(vid_retraces() - target) > vspf;
             if (!drop || src->independent_frames) {
                 vid_draw_rgb24(rgb, src->w, src->h);
+                if (vid_retraces() < bar_until)
+                    vid_draw_bar((double)frame / src->frame_count);
+                else if (bar_until) { vid_erase_bar(); bar_until = 0; }
                 vid_flip();
             }
         }
@@ -467,6 +538,8 @@ static void play_rgb(RgbSource *src)
         u32 b = input_down();
         if (b & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) stop = 1;
         if (b & (WPAD_BUTTON_A | WPAD_BUTTON_PLUS)) paused = 1;
+        if (b & WPAD_BUTTON_LEFT)  { rjump(-1); frame--; }  /* the ++ below lands on the target */
+        if (b & WPAD_BUTTON_RIGHT) { rjump(1);  frame--; }
         frame++;
 
         if (frame >= src->frame_count) {

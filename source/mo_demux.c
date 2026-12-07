@@ -35,6 +35,7 @@ int mo_demux_open(MoDemux *m, const char *path)
     memset(m, 0, sizeof(*m));
     m->f = fopen(path, "rb");
     if (!m->f) return -1;
+    m->path = strdup(path);
     
     /* Allocate a large buffer for libfat to prevent I/O stalling */
     m->file_buf = malloc(128 * 1024);
@@ -167,6 +168,8 @@ void mo_demux_close(MoDemux *m)
     m->f = NULL;
     for (int i = 0; i < 3; i++) { free(m->vh[i]); m->vh[i] = NULL; }
     if (m->file_buf) { free(m->file_buf); m->file_buf = NULL; }
+    free(m->path);  m->path = NULL;
+    free(m->index); m->index = NULL; m->index_n = 0;
     /* The pending-audio handshake is process-global scratch; clear it so a
      * second demuxer instance (e.g. the Vorbis pre-decode pass) can't inherit
      * a stale pending packet from this one. */
@@ -250,4 +253,54 @@ int mo_demux_read(MoDemux *m, MoPacket *pkt)
     pkt->frame_index = m->cur_frame;
     m->cur_frame++;
     return 1;
+}
+
+/* Walk the chunk headers once. Uses its own unbuffered handle: the playback
+ * handle has a 128 KB buffer that every hop would refill. */
+static int build_index(MoDemux *m)
+{
+    if (!m->path || m->frame_count <= 0) return -1;
+    FILE *g = fopen(m->path, "rb");
+    if (!g) return -1;
+    setvbuf(g, NULL, _IONBF, 0);
+    uint32_t *ix = malloc((size_t)m->frame_count * sizeof *ix);
+    int n = 0;
+    long pos = m->data_start;
+    while (ix && n < m->frame_count && pos >= 0 && pos < 0x7fffffff) {
+        uint8_t h[10];
+        if (fseek(g, pos, SEEK_SET) || fread(h, 1, 8, g) != 8) break;
+        uint32_t cs = h[0] | (h[1] << 8) | (h[2] << 16) | ((uint32_t)h[3] << 24);
+        uint32_t vs = h[4] | (h[5] << 8) | (h[6] << 16) | ((uint32_t)h[7] << 24);
+        if (cs < 8 || vs > cs - 8 || cs > MAX_CHUNK) break;
+        int key = 0;
+        /* the decoder reads the first bit of each byte-swapped 16-bit word: the top bit of byte 1 */
+        if (vs >= 2 && fread(h + 8, 1, 2, g) == 2) key = h[9] >> 7;
+        ix[n++] = (uint32_t)pos | (key ? 0x80000000u : 0);
+        pos += cs;
+        pos += 4 - (pos % 4);
+    }
+    fclose(g);
+    if (n == 0) { free(ix); return -1; }
+    m->index = ix;
+    m->index_n = n;
+    return 0;
+}
+
+int mo_demux_seek(MoDemux *m, int target, int forward)
+{
+    if (!m->f || (!m->index && build_index(m) < 0)) return -1;
+    int n = m->index_n;
+    if (target >= n) target = n - 1;
+    if (target < 0) target = 0;
+    int k = target;
+    if (forward) while (k < n && !(m->index[k] >> 31)) k++;
+    if (!forward || k >= n) {
+        k = target;
+        while (k > 0 && !(m->index[k] >> 31)) k--;
+    }
+    if (fseek(m->f, m->index[k] & 0x7fffffff, SEEK_SET)) return -1;
+    m->cur_frame = k;
+    m->eof = 0;
+    g_have_pending = 0;
+    return k;
 }

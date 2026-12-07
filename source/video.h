@@ -26,6 +26,10 @@ void vid_draw_frame(MoFrame *f);
 /* Blit a packed RGB24 frame (w*h*3), aspect-fit centered, to active XFB. */
 void vid_draw_rgb24(const uint8_t *rgb, int w, int h);
 
+/* Seek bar along the bottom of the active XFB (frac 0..1); vid_erase_bar() clears it from both. */
+void vid_draw_bar(double frac);
+void vid_erase_bar(void);
+
 /* Simple text console helpers (uses libogc console on a separate FB). */
 void con_init(void);
 void con_clear(void);

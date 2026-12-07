@@ -102,6 +102,7 @@ Browser:
 
 During playback:
 - **A** / **+** - pause / resume
+- **Control Pad Left/Right** - jump back / forward 10 seconds (a bar shows where you are; works while paused)
 - **B** / **HOME** - stop, back to browser
 
 ## Contact

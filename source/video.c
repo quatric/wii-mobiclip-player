@@ -71,6 +71,28 @@ int vid_refresh_hz(void)
 
 void vid_vsync(void) { VIDEO_WaitVSync(); }
 
+/* --- seek bar ---------------------------------------------------------- */
+#define BAR_H 6
+static void bar_fill(int b, int x0, int x1, uint32_t px)
+{
+    int y0 = rmode->xfbHeight - 40, stride = rmode->fbWidth / 2;
+    for (int y = y0; y < y0 + BAR_H; y++) {
+        uint32_t *row = (uint32_t *)xfb[b] + y * stride;
+        for (int x = x0 / 2; x < x1 / 2; x++) row[x] = px;
+    }
+}
+void vid_draw_bar(double frac)
+{
+    int x0 = 40, x1 = rmode->fbWidth - 40;
+    int mid = x0 + ((int)((x1 - x0) * (frac < 0 ? 0 : frac > 1 ? 1 : frac)) & ~1);
+    bar_fill(cur, x0, mid, 0xEB80EB80);   /* white */
+    bar_fill(cur, mid, x1, 0x50805080);   /* grey */
+}
+void vid_erase_bar(void)
+{
+    for (int b = 0; b < 2; b++) bar_fill(b, 40, rmode->fbWidth - 40, 0x10801080);
+}
+
 /* --- text console (separate framebuffer) ------------------------------ */
 void con_init(void)
 {
