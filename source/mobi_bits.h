@@ -20,8 +20,8 @@
 
 typedef struct BitReader {
     const uint8_t *buf;
-    int size_bits;   /* total readable bits */
-    int pos;         /* current bit index   */
+    int size_bits; /* total readable bits */
+    int pos;       /* current bit index   */
 } BitReader;
 
 static inline void br_init(BitReader *b, const uint8_t *buf, int size_bytes)
@@ -43,8 +43,7 @@ static inline uint32_t br_peek(const BitReader *b, int n)
     int p = b->pos;
     for (int i = 0; i < n; i++) {
         int bit = 0;
-        if (p < b->size_bits)
-            bit = (b->buf[p >> 3] >> (7 - (p & 7))) & 1;
+        if (p < b->size_bits) bit = (b->buf[p >> 3] >> (7 - (p & 7))) & 1;
         v = (v << 1) | bit;
         p++;
     }
@@ -65,15 +64,17 @@ static inline int br_get1(BitReader *b)
     return (b->buf[p >> 3] >> (7 - (p & 7))) & 1;
 }
 
-static inline void br_skip(BitReader *b, int n) { b->pos += n; }
+static inline void br_skip(BitReader *b, int n)
+{
+    b->pos += n;
+}
 
 /* signed, sign-extended n-bit value */
 static inline int br_get_signed(BitReader *b, int n)
 {
     uint32_t v = br_get(b, n);
     if (n == 0) return 0;
-    if (v & (1u << (n - 1)))
-        v |= ~((1u << n) - 1);
+    if (v & (1u << (n - 1))) v |= ~((1u << n) - 1);
     return (int)v;
 }
 
@@ -86,7 +87,7 @@ static inline int br_get_ue(BitReader *b)
     int lz = 0;
     while (br_get1(b) == 0) {
         lz++;
-        if (lz > 30) return 0;   /* 1 << 31 overflows int; no real code is this long */
+        if (lz > 30) return 0; /* 1 << 31 overflows int; no real code is this long */
     }
     if (lz == 0) return 0;
     return ((1 << lz) - 1) + (int)br_get(b, lz);
@@ -95,8 +96,8 @@ static inline int br_get_ue(BitReader *b)
 static inline int br_get_se(BitReader *b)
 {
     int ue = br_get_ue(b);
-    if (ue & 1) return (ue + 1) >> 1;     /* 1,3,5 -> 1,2,3 */
-    return -(ue >> 1);                     /* 0,2,4 -> 0,-1,-2 */
+    if (ue & 1) return (ue + 1) >> 1; /* 1,3,5 -> 1,2,3 */
+    return -(ue >> 1);                /* 0,2,4 -> 0,-1,-2 */
 }
 
 /* ------------------------------------------------------------------ */
@@ -104,13 +105,13 @@ static inline int br_get_se(BitReader *b)
 /* ------------------------------------------------------------------ */
 
 typedef struct VlcEntry {
-    uint8_t len;       /* code length in bits (0 = unused) */
-    uint16_t sym;      /* decoded symbol                   */
+    uint8_t len;  /* code length in bits (0 = unused) */
+    uint16_t sym; /* decoded symbol                   */
 } VlcEntry;
 
 typedef struct MiniVlc {
-    int bits;          /* table index width */
-    VlcEntry *table;   /* size 1<<bits      */
+    int bits;        /* table index width */
+    VlcEntry *table; /* size 1<<bits      */
 } MiniVlc;
 
 /*
@@ -123,10 +124,8 @@ typedef struct MiniVlc {
  * lens:  int8 length per code (lens_wrap stride in bytes)
  * syms:  symbol array, sym_size bytes each (1 or 2)
  */
-static inline void minivlc_build(MiniVlc *v, VlcEntry *storage, int table_bits,
-                                 int nb_codes,
-                                 const uint8_t *lens, int lens_wrap,
-                                 const void *syms, int sym_wrap, int sym_size)
+static inline void minivlc_build(MiniVlc *v, VlcEntry *storage, int table_bits, int nb_codes, const uint8_t *lens,
+                                 int lens_wrap, const void *syms, int sym_wrap, int sym_size)
 {
     v->bits = table_bits;
     v->table = storage;
@@ -138,7 +137,8 @@ static inline void minivlc_build(MiniVlc *v, VlcEntry *storage, int table_bits,
     for (int i = 0; i < nb_codes; i++, lp += lens_wrap, sp += sym_wrap) {
         int len = (int8_t)*lp;
         if (len <= 0) {
-            if (len < 0) { /* shouldn't occur in Mobiclip tables */ }
+            if (len < 0) { /* shouldn't occur in Mobiclip tables */
+            }
             continue;
         }
         unsigned sym = (sym_size == 2) ? *(const uint16_t *)sp : *sp;
@@ -158,7 +158,7 @@ static inline int minivlc_get(BitReader *b, const MiniVlc *v)
 {
     uint32_t idx = br_peek(b, v->bits);
     const VlcEntry *e = &v->table[idx];
-    b->pos += e->len;   /* len 0 => no advance (corrupt stream guard) */
+    b->pos += e->len; /* len 0 => no advance (corrupt stream guard) */
     return e->sym;
 }
 

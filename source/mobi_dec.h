@@ -11,10 +11,10 @@
 /* A decoded YUV420P frame. Planes are owned by the decoder. */
 typedef struct MoFrame {
     int width, height;
-    uint8_t *data[3];      /* Y, U, V */
+    uint8_t *data[3]; /* Y, U, V */
     int linesize[3];
     int key_frame;
-    int moflex;            /* 0 = YCgCo (native Wii), 1 = BT.601 YCbCr */
+    int moflex; /* 0 = YCgCo (native Wii), 1 = BT.601 YCbCr */
 } MoFrame;
 
 typedef struct MobiDecoder MobiDecoder;

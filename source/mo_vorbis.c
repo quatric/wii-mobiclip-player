@@ -4,21 +4,21 @@
 #include "mo_vorbis.h"
 
 struct MoVorbis {
-    vorbis_info      vi;
-    vorbis_comment   vc;
+    vorbis_info vi;
+    vorbis_comment vc;
     vorbis_dsp_state vd;
-    vorbis_block     vb;
-    int              ready;
-    int              packetno;
+    vorbis_block vb;
+    int ready;
+    int packetno;
 };
 
 static int feed_header(MoVorbis *v, uint8_t *data, int size, int first)
 {
     ogg_packet op;
     memset(&op, 0, sizeof(op));
-    op.packet  = data;
-    op.bytes   = size;
-    op.b_o_s   = first;
+    op.packet = data;
+    op.bytes = size;
+    op.b_o_s = first;
     op.packetno = v->packetno++;
     return vorbis_synthesis_headerin(&v->vi, &v->vc, &op);
 }
@@ -59,7 +59,10 @@ void mo_vorbis_close(MoVorbis *v)
     free(v);
 }
 
-int mo_vorbis_channels(MoVorbis *v) { return v->vi.channels; }
+int mo_vorbis_channels(MoVorbis *v)
+{
+    return v->vi.channels;
+}
 
 static inline int clip15(int v)
 {
@@ -69,18 +72,19 @@ static inline int clip15(int v)
 }
 
 /* decode a single raw vorbis audio packet, append to out, return samples/ch */
-static int decode_one(MoVorbis *v, const uint8_t *data, int size, int16_t *out, int produced, int out_cap_per_ch, int *bytes_consumed)
+static int decode_one(MoVorbis *v, const uint8_t *data, int size, int16_t *out, int produced, int out_cap_per_ch,
+                      int *bytes_consumed)
 {
     ogg_packet op;
     memset(&op, 0, sizeof(op));
-    op.packet   = (unsigned char *)data;
-    op.bytes    = size;
+    op.packet = (unsigned char *)data;
+    op.bytes = size;
     op.packetno = v->packetno++;
     op.granulepos = -1;
 
     if (vorbis_synthesis(&v->vb, &op) == 0) {
         vorbis_synthesis_blockin(&v->vd, &v->vb);
-        
+
         if (bytes_consumed) {
             *bytes_consumed = (int)(v->vb.opb.ptr - v->vb.opb.buffer) + (v->vb.opb.endbit > 0 ? 1 : 0);
         }
@@ -105,13 +109,18 @@ static int decode_one(MoVorbis *v, const uint8_t *data, int size, int16_t *out, 
     return produced;
 }
 
-static unsigned rl16(const uint8_t *p) { return p[0] | (p[1] << 8); }
-static unsigned rl32(const uint8_t *p) { return p[0] | (p[1]<<8) | (p[2]<<16) | ((unsigned)p[3]<<24); }
-
-int mo_vorbis_decode(MoVorbis *v, const uint8_t *data, int size,
-                     int16_t *out, int out_cap_per_ch)
+static unsigned rl16(const uint8_t *p)
 {
-    if (!v || !v->ready || size <= 7) return 0;   /* spurious empty marker */
+    return p[0] | (p[1] << 8);
+}
+static unsigned rl32(const uint8_t *p)
+{
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
+}
+
+int mo_vorbis_decode(MoVorbis *v, const uint8_t *data, int size, int16_t *out, int out_cap_per_ch)
+{
+    if (!v || !v->ready || size <= 7) return 0; /* spurious empty marker */
 
     unsigned seq = rl16(data);
     int produced = 0;

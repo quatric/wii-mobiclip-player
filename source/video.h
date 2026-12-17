@@ -3,8 +3,8 @@
 #include "mobi_dec.h"
 
 void vid_init(void);
-int  vid_screen_w(void);
-int  vid_screen_h(void);
+int vid_screen_w(void);
+int vid_screen_h(void);
 void vid_flip(void);
 void *vid_xfb(void);
 
@@ -14,7 +14,7 @@ void vid_clear(void);
 void vid_clear_both(void);
 
 /* Display refresh in Hz (50 for PAL, 60 otherwise) for vsync-count pacing. */
-int  vid_refresh_hz(void);
+int vid_refresh_hz(void);
 /* Wait for one video retrace. */
 void vid_vsync(void);
 /* Monotonic count of video retraces since init (for absolute frame pacing). */
