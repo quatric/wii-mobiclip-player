@@ -15,10 +15,10 @@
 #ifndef PREVIEW_MEM_H
 #define PREVIEW_MEM_H
 
-#define PREVIEW_ADDR       0x91000000u
-#define PREVIEW_HEADER     0x20
+#define PREVIEW_ADDR   0x91000000u
+#define PREVIEW_HEADER 0x20
 /* IOS and libogc's IPC heap sit at the top of MEM2; stay below them. */
-#define PREVIEW_LIMIT      0x93000000u
+#define PREVIEW_LIMIT  0x93000000u
 
 /* Returns the path of the carried file, or NULL when the .dol has none. */
 const char *preview_mount(void);

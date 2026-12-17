@@ -16,19 +16,19 @@ static uint16_t rl16(FILE *f)
     return b[0] | (b[1] << 8);
 }
 
-#define MARK(a,b) ((a) | ((b) << 8))
-#define FMT_LENGTH           MARK('T','L')
-#define FMT_VIDEO            MARK('V','2')
-#define FMT_RSA              MARK('p','c')
-#define FMT_UNKNOWN_AUDIO    MARK('P',0xc6)
-#define FMT_FASTAUDIO        MARK('A','2')
-#define FMT_FASTAUDIO_STEREO MARK('A','3')
-#define FMT_PCM              MARK('A','P')
-#define FMT_ADPCM            MARK('A','8')
-#define FMT_ADPCM_STEREO     MARK('A','9')
-#define FMT_VORBIS           MARK('A','V')
-#define FMT_KEYINDEX         MARK('K','I')
-#define FMT_HEADER_DONE      MARK('H','E')
+#define MARK(a, b)           ((a) | ((b) << 8))
+#define FMT_LENGTH           MARK('T', 'L')
+#define FMT_VIDEO            MARK('V', '2')
+#define FMT_RSA              MARK('p', 'c')
+#define FMT_UNKNOWN_AUDIO    MARK('P', 0xc6)
+#define FMT_FASTAUDIO        MARK('A', '2')
+#define FMT_FASTAUDIO_STEREO MARK('A', '3')
+#define FMT_PCM              MARK('A', 'P')
+#define FMT_ADPCM            MARK('A', '8')
+#define FMT_ADPCM_STEREO     MARK('A', '9')
+#define FMT_VORBIS           MARK('A', 'V')
+#define FMT_KEYINDEX         MARK('K', 'I')
+#define FMT_HEADER_DONE      MARK('H', 'E')
 
 int mo_demux_open(MoDemux *m, const char *path)
 {
@@ -36,14 +36,13 @@ int mo_demux_open(MoDemux *m, const char *path)
     m->f = fopen(path, "rb");
     if (!m->f) return -1;
     m->path = strdup(path);
-    
+
     /* Allocate a large buffer for libfat to prevent I/O stalling */
     m->file_buf = malloc(128 * 1024);
     if (m->file_buf) setvbuf(m->f, m->file_buf, _IOFBF, 128 * 1024);
 
     uint8_t magic[4];
-    if (fread(magic, 1, 4, m->f) != 4 ||
-        magic[0] != 'M' || magic[1] != 'O' || magic[2] != 'C' || magic[3] != '5') {
+    if (fread(magic, 1, 4, m->f) != 4 || magic[0] != 'M' || magic[1] != 'O' || magic[2] != 'C' || magic[3] != '5') {
         mo_demux_close(m);
         return -2;
     }
@@ -55,8 +54,8 @@ int mo_demux_open(MoDemux *m, const char *path)
         if (ftell(m->f) > header_length) break;
 
         uint16_t marker = rl16(m->f);
-        uint16_t flen   = rl16(m->f) * 4;
-        if (feof(m->f)) break;   /* header_length past the end of the file: don't spin on zeros */
+        uint16_t flen = rl16(m->f) * 4;
+        if (feof(m->f)) break; /* header_length past the end of the file: don't spin on zeros */
         if (ftell(m->f) + flen > header_length) break;
 
         switch (marker) {
@@ -67,7 +66,7 @@ int mo_demux_open(MoDemux *m, const char *path)
             rl32(m->f); /* unknown */
             break;
         case FMT_VIDEO:
-            m->width  = rl32(m->f);
+            m->width = rl32(m->f);
             m->height = rl32(m->f);
             break;
         case FMT_FASTAUDIO:
@@ -78,11 +77,26 @@ int mo_demux_open(MoDemux *m, const char *path)
             m->sample_rate = rl32(m->f);
             uint32_t ch_count = rl32(m->f); /* channel count */
             switch (marker) {
-            case FMT_FASTAUDIO:        m->audio_type = MO_AUDIO_FASTAUDIO;        m->channels = 1; break;
-            case FMT_FASTAUDIO_STEREO: m->audio_type = MO_AUDIO_FASTAUDIO_STEREO; m->channels = 2; break;
-            case FMT_PCM:              m->audio_type = MO_AUDIO_PCM;              m->channels = ch_count ? ch_count : 2; break;
-            case FMT_ADPCM:            m->audio_type = MO_AUDIO_ADPCM;            m->channels = 1; break;
-            case FMT_ADPCM_STEREO:     m->audio_type = MO_AUDIO_ADPCM_STEREO;     m->channels = 2; break;
+            case FMT_FASTAUDIO:
+                m->audio_type = MO_AUDIO_FASTAUDIO;
+                m->channels = 1;
+                break;
+            case FMT_FASTAUDIO_STEREO:
+                m->audio_type = MO_AUDIO_FASTAUDIO_STEREO;
+                m->channels = 2;
+                break;
+            case FMT_PCM:
+                m->audio_type = MO_AUDIO_PCM;
+                m->channels = ch_count ? ch_count : 2;
+                break;
+            case FMT_ADPCM:
+                m->audio_type = MO_AUDIO_ADPCM;
+                m->channels = 1;
+                break;
+            case FMT_ADPCM_STEREO:
+                m->audio_type = MO_AUDIO_ADPCM_STEREO;
+                m->channels = 2;
+                break;
             }
             break;
         case FMT_VORBIS: {
@@ -92,23 +106,31 @@ int mo_demux_open(MoDemux *m, const char *path)
             int ok = 1;
             for (int i = 0; i < 3; i++) {
                 uint32_t sz = rl32(m->f);
-                if (sz == 0 || sz > 65536) { ok = 0; break; }
+                if (sz == 0 || sz > 65536) {
+                    ok = 0;
+                    break;
+                }
                 m->vh[i] = malloc(sz);
-                if (!m->vh[i] || fread(m->vh[i], 1, sz, m->f) != sz) { ok = 0; break; }
+                if (!m->vh[i] || fread(m->vh[i], 1, sz, m->f) != sz) {
+                    ok = 0;
+                    break;
+                }
                 m->vh_size[i] = sz;
             }
             if (ok) {
                 m->audio_type = MO_AUDIO_VORBIS;
                 /* channels/rate live in the identification header */
                 uint8_t *p1 = m->vh[0];
-                if (m->vh_size[0] >= 16 && p1[0] == 1 &&
-                    !memcmp(p1 + 1, "vorbis", 6)) {
+                if (m->vh_size[0] >= 16 && p1[0] == 1 && !memcmp(p1 + 1, "vorbis", 6)) {
                     m->channels = p1[11];
                     /* Always trust the Vorbis ID header rate — it is the
                      * authoritative playback rate (e.g. 32000 Hz). The
                      * unknown FMT_LENGTH field must not override it. */
-                    m->sample_rate = p1[12] | (p1[13]<<8) | (p1[14]<<16) | ((uint32_t)p1[15]<<24);
-                } else { m->channels = 2; m->sample_rate = 48000; }
+                    m->sample_rate = p1[12] | (p1[13] << 8) | (p1[14] << 16) | ((uint32_t)p1[15] << 24);
+                } else {
+                    m->channels = 2;
+                    m->sample_rate = 48000;
+                }
             }
             /* skip to end of this format section regardless */
             fseek(m->f, sec_start + flen, SEEK_SET);
@@ -126,10 +148,13 @@ int mo_demux_open(MoDemux *m, const char *path)
         }
     }
 
-    if (!done) { mo_demux_close(m); return -3; }
-    if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0 ||
-        m->width > 4096 || m->height > 4096) {
-        mo_demux_close(m); return -4;
+    if (!done) {
+        mo_demux_close(m);
+        return -3;
+    }
+    if ((m->width & 15) || (m->height & 15) || m->width <= 0 || m->height <= 0 || m->width > 4096 || m->height > 4096) {
+        mo_demux_close(m);
+        return -4;
     }
 
     m->data_start = ftell(m->f);
@@ -139,17 +164,20 @@ int mo_demux_open(MoDemux *m, const char *path)
 }
 
 /* growable read buffers, one for video one for audio */
-static uint8_t *g_vbuf; static int g_vcap;
-static uint8_t *g_abuf; static int g_acap;
+static uint8_t *g_vbuf;
+static int g_vcap;
+static uint8_t *g_abuf;
+static int g_acap;
 
-#define MAX_CHUNK (64u * 1024 * 1024)  /* far above any real Wii-sized frame */
+#define MAX_CHUNK (64u * 1024 * 1024) /* far above any real Wii-sized frame */
 
 static uint8_t *ensure(uint8_t **buf, int *cap, int need)
 {
     if (need > *cap) {
         uint8_t *nb = realloc(*buf, need);
         if (!nb) return NULL;
-        *buf = nb; *cap = need;
+        *buf = nb;
+        *cap = need;
     }
     return *buf;
 }
@@ -158,18 +186,27 @@ static uint8_t *ensure(uint8_t **buf, int *cap, int need)
  * mo_demux_read produces video then audio for each chunk. We read the whole
  * chunk on the video call and stash the audio for the following call.
  */
-static uint8_t *g_pending_audio;   /* points into g_abuf */
-static int      g_pending_audio_sz;
-static int      g_have_pending;
+static uint8_t *g_pending_audio; /* points into g_abuf */
+static int g_pending_audio_sz;
+static int g_have_pending;
 
 void mo_demux_close(MoDemux *m)
 {
     if (m->f) fclose(m->f);
     m->f = NULL;
-    for (int i = 0; i < 3; i++) { free(m->vh[i]); m->vh[i] = NULL; }
-    if (m->file_buf) { free(m->file_buf); m->file_buf = NULL; }
-    free(m->path);  m->path = NULL;
-    free(m->index); m->index = NULL; m->index_n = 0;
+    for (int i = 0; i < 3; i++) {
+        free(m->vh[i]);
+        m->vh[i] = NULL;
+    }
+    if (m->file_buf) {
+        free(m->file_buf);
+        m->file_buf = NULL;
+    }
+    free(m->path);
+    m->path = NULL;
+    free(m->index);
+    m->index = NULL;
+    m->index_n = 0;
     /* The pending-audio handshake is process-global scratch; clear it so a
      * second demuxer instance (e.g. the Vorbis pre-decode pass) can't inherit
      * a stale pending packet from this one. */
@@ -189,18 +226,25 @@ int mo_demux_read(MoDemux *m, MoPacket *pkt)
         return 1;
     }
 
-    if (m->frame_count && m->cur_frame >= m->frame_count) { m->eof = 1; return 0; }
+    if (m->frame_count && m->cur_frame >= m->frame_count) {
+        m->eof = 1;
+        return 0;
+    }
 
     uint32_t chunk_size = rl32(m->f);
     uint32_t video_size = rl32(m->f);
     /* video_size + 8 could wrap, and ensure() takes an int: bound both first. */
     if (feof(m->f) || chunk_size < 8 || video_size > chunk_size - 8 || chunk_size > MAX_CHUNK) {
-        m->eof = 1; return 0;
+        m->eof = 1;
+        return 0;
     }
     uint32_t audio_size = chunk_size - video_size - 8;
 
     if (!ensure(&g_vbuf, &g_vcap, video_size ? video_size : 1)) return -1;
-    if (fread(g_vbuf, 1, video_size, m->f) != video_size) { m->eof = 1; return 0; }
+    if (fread(g_vbuf, 1, video_size, m->f) != video_size) {
+        m->eof = 1;
+        return 0;
+    }
 
     /* audio + alignment padding. NB: matches FFmpeg exactly --
      * padding = 4 - (pos % 4), which is always 1..4 (a full 4 when
@@ -236,7 +280,10 @@ int mo_demux_read(MoDemux *m, MoPacket *pkt)
     if (read_size > 0) {
         if (!ensure(&g_abuf, &g_acap, read_size)) return -1;
         int got = fread(g_abuf, 1, read_size, m->f);
-        if (got != read_size) { m->eof = 1; read_size = got; }
+        if (got != read_size) {
+            m->eof = 1;
+            read_size = got;
+        }
     }
     /* skip any padding we didn't already consume into the audio read */
     long consumed_pad = read_size - (long)audio_size;
@@ -280,7 +327,10 @@ static int build_index(MoDemux *m)
         pos += 4 - (pos % 4);
     }
     fclose(g);
-    if (n == 0) { free(ix); return -1; }
+    if (n == 0) {
+        free(ix);
+        return -1;
+    }
     m->index = ix;
     m->index_n = n;
     return 0;
@@ -293,10 +343,13 @@ int mo_demux_seek(MoDemux *m, int target, int forward)
     if (target >= n) target = n - 1;
     if (target < 0) target = 0;
     int k = target;
-    if (forward) while (k < n && !(m->index[k] >> 31)) k++;
+    if (forward)
+        while (k < n && !(m->index[k] >> 31))
+            k++;
     if (!forward || k >= n) {
         k = target;
-        while (k > 0 && !(m->index[k] >> 31)) k--;
+        while (k > 0 && !(m->index[k] >> 31))
+            k--;
     }
     if (fseek(m->f, m->index[k] & 0x7fffffff, SEEK_SET)) return -1;
     m->cur_frame = k;

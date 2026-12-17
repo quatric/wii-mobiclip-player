@@ -11,23 +11,23 @@
 #include <stdint.h>
 
 typedef struct RgbSource {
-    int    w, h;              /* frame size in pixels */
-    int    frame_count;
-    double fps;               /* frames per second (may be fractional) */
-    int    loops;             /* 1 => restart at the end (PPM/KWZ Flipnotes) */
-    int    independent_frames;/* decoder may jump directly to any frame */
+    int w, h; /* frame size in pixels */
+    int frame_count;
+    double fps;             /* frames per second (may be fractional) */
+    int loops;              /* 1 => restart at the end (PPM/KWZ Flipnotes) */
+    int independent_frames; /* decoder may jump directly to any frame */
 
-    int16_t *audio;           /* interleaved master PCM, NULL if silent */
-    long     audio_samples;   /* per-channel sample count */
-    int      sample_rate;
-    int      channels;        /* 1 or 2 */
+    int16_t *audio;     /* interleaved master PCM, NULL if silent */
+    long audio_samples; /* per-channel sample count */
+    int sample_rate;
+    int channels; /* 1 or 2 */
 
     /* Decode frame `idx` (called in ascending order) into `rgb` (w*h*3 bytes).
      * Returns 0 on success, <0 on error. */
-    int  (*get_frame)(struct RgbSource *s, int idx, uint8_t *rgb);
+    int (*get_frame)(struct RgbSource *s, int idx, uint8_t *rgb);
     void (*close)(struct RgbSource *s);
 
-    void *priv;               /* module-private state */
+    void *priv; /* module-private state */
 } RgbSource;
 
 /* Openers: return 0 on success and fill *out. */
