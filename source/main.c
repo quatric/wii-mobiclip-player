@@ -597,6 +597,9 @@ static void go_parent_dir(char *path)
     }
 }
 
+/* Crash reports go here, only if the user presses A after a crash */
+#define CRASH_DSN "https://77bbfa2d06194451c551e7207115245f@o107347.ingest.us.sentry.io/4512624652451840"
+
 int main(int argc, char **argv)
 {
     vid_init();
@@ -650,6 +653,9 @@ int main(int argc, char **argv)
     con_goto(2, 2);
     con_printf("Wii Mobiclip Player %s\n\n  ", APP_VERSION);
     WIIUPDATE_SetAppPath(argc > 0 ? argv[0] : NULL);
+    /* after a crash, ask whether to send the report; nothing is sent unless A is pressed */
+    WIIUPDATE_CrashInit("wii-mobiclip-player", APP_VERSION, CRASH_DSN, NULL);
+    WIIUPDATE_CrashConsole(input_down);
     if (WIIUPDATE_CheckConsole("quatric", "wii-mobiclip-player", APP_VERSION, input_down) == WIIUPDATE_UPDATED) {
         input_shutdown();
         return 0;
