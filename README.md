@@ -9,7 +9,7 @@ animations and **THP** (GameCube/Wii) video, each decoded on-device with audio.
 
 ## Download
 
-Grab the latest build from the [latest release](../../releases/latest): `wii-mobiclip-player.zip`. Every push to the main branch refreshes it, and tagged versions get their own entry on the [releases page](../../releases).
+Grab the newest version from the [latest release](../../releases/latest): `wii-mobiclip-player.zip`. Each version has its own entry on the [releases page](../../releases).
 
 1. Extract `wii-mobiclip-player.zip` to the root of your SD card (or USB drive).
 2. Open Wii Mobiclip Player from the Homebrew Channel.
